@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIDT Content Editor — Prototype</title>
+  <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #0f0f14;
+      --surface: #1a1a24;
+      --surface2: #22222e;
+      --border: #2e2e3e;
+      --text: #e4e4ef;
+      --text2: #8888a4;
+      --accent: #6c5ce7;
+      --accent2: #a29bfe;
+      --success: #00b894;
+      --warning: #fdcb6e;
+      --danger: #e17055;
+      --blue: #74b9ff;
+    }
+
+    body {
+      font-family: 'Pretendard', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ===== Top Bar ===== */
+    .topbar {
+      height: 48px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .topbar-logo {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent2);
+      letter-spacing: -0.5px;
+    }
+    .topbar-sep { width: 1px; height: 24px; background: var(--border); }
+    .topbar-file {
+      font-size: 13px;
+      color: var(--text2);
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .topbar-btn {
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s;
+    }
+    .topbar-btn.mode {
+      background: var(--surface2);
+      color: var(--text2);
+      border: 1px solid var(--border);
+    }
+    .topbar-btn.mode.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .topbar-btn.export {
+      background: var(--success);
+      color: #fff;
+    }
+    .topbar-btn:hover { opacity: 0.85; }
+
+    /* ===== Main Area ===== */
+    .main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ===== Canvas ===== */
+    .canvas-area {
+      flex: 1;
+      background: var(--bg);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      overflow: auto;
+      padding: 24px;
+    }
+    .canvas-frame {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+      overflow: hidden;
+      position: relative;
+      width: 960px;
+      min-height: 600px;
+    }
+
+    /* ===== Editable Overlays ===== */
+    .edit-overlay {
+      position: absolute;
+      pointer-events: none;
+      border: 2px solid transparent;
+      border-radius: 4px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      z-index: 10;
+    }
+    .edit-overlay.hovered {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(116,185,255,0.2);
+    }
+    .edit-overlay.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(108,92,231,0.3);
+      pointer-events: auto;
+    }
+    .edit-overlay .drag-handle {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 24px;
+      height: 10px;
+      background: var(--accent);
+      border-radius: 3px 3px 0 0;
+      cursor: grab;
+      display: none;
+    }
+    .edit-overlay.selected .drag-handle { display: block; }
+
+    .edit-overlay .type-badge {
+      position: absolute;
+      top: -20px;
+      left: 0;
+      font-size: 10px;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      padding: 1px 8px;
+      border-radius: 3px;
+      white-space: nowrap;
+      display: none;
+    }
+    .edit-overlay.selected .type-badge,
+    .edit-overlay.hovered .type-badge { display: block; }
+    .edit-overlay.hovered .type-badge { background: var(--blue); }
+
+    /* ===== Right Panel ===== */
+    .panel {
+      width: 280px;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      overflow-y: auto;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-header {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent2);
+    }
+    .panel-empty {
+      padding: 40px 16px;
+      text-align: center;
+      color: var(--text2);
+      font-size: 13px;
+      line-height: 1.8;
+    }
+    .panel-section {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text2);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+    .panel-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .panel-row label {
+      font-size: 12px;
+      color: var(--text2);
+      width: 40px;
+      flex-shrink: 0;
+    }
+    .panel-input {
+      flex: 1;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-family: 'Consolas', monospace;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .panel-input:focus { border-color: var(--accent); }
+    .panel-textarea {
+      width: 100%;
+      padding: 8px;
+      font-size: 12px;
+      font-family: inherit;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      outline: none;
+      resize: vertical;
+      min-height: 60px;
+      line-height: 1.6;
+    }
+    .panel-textarea:focus { border-color: var(--accent); }
+    .panel-btn {
+      width: 100%;
+      padding: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      background: var(--surface2);
+      color: var(--text);
+      transition: all 0.15s;
+      margin-top: 8px;
+    }
+    .panel-btn:hover { border-color: var(--accent); color: var(--accent2); }
+    .panel-btn.apply { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .panel-btn.apply:hover { opacity: 0.85; }
+
+    /* ===== Status Bar ===== */
+    .statusbar {
+
+    /* ===== Format Toolbar ===== */
+    .format-bar {
+      height: 40px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: none;
+      align-items: center;
+      padding: 0 16px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .format-bar.visible { display: flex; }
+    .fmt-group {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0 6px;
+      border-right: 1px solid var(--border);
+    }
+    .fmt-group:last-child { border-right: none; }
+    .fmt-btn {
+      width: 32px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text2);
+      font-family: 'Georgia', serif;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .fmt-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--border); }
+    .fmt-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .fmt-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .fmt-select {
+      height: 28px;
+      padding: 0 6px;
+      font-size: 11px;
+      font-family: inherit;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      cursor: pointer;
+      outline: none;
+    }
+    .fmt-select:focus { border-color: var(--accent); }
+    .fmt-label {
+      font-size: 10px;
+      color: var(--text2);
+      margin-right: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .fmt-color-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.12s;
+    }
+    .fmt-color-btn:hover { border-color: var(--accent); }
+
+    /* ===== Status Bar ===== */
+    .statusbar {
+      height: 28px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 16px;
+      font-size: 11px;
+      color: var(--text2);
+      flex-shrink: 0;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .status-dot.edit { background: var(--warning); }
+    .status-dot.preview { background: var(--success); }
+
+    /* Edit mode cursor */
+    .canvas-frame.edit-mode [data-editable] { cursor: text; }
+    .canvas-frame.edit-mode [data-draggable] { cursor: move; }
+
+    /* Inline editing */
+    [contenteditable="true"] {
+      outline: 2px dashed var(--accent);
+      outline-offset: 2px;
+      background: rgba(108,92,231,0.05);
+      min-width: 20px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 48px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--surface2);
+      color: var(--text);
+      padding: 10px 24px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      opacity: 0;
+      transition: all 0.3s;
+      pointer-events: none;
+      z-index: 1000;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <span class="topbar-logo">AIDT Editor</span>
+  <div class="topbar-sep"></div>
+  <span class="topbar-file" id="fileName">내접 사각형의 성질 — 문항</span>
+  <button class="topbar-btn mode active" id="btnEdit" onclick="setMode('edit')">편집 모드</button>
+  <button class="topbar-btn mode" id="btnPreview" onclick="setMode('preview')">미리보기</button>
+  <button class="topbar-btn export" onclick="exportHTML()">HTML 내보내기</button>
+</div>
+
+<!-- Format Toolbar (visible when text is selected in edit mode) -->
+<div class="format-bar" id="formatBar">
+  <div class="fmt-group">
+    <span class="fmt-label">폰트</span>
+    <select class="fmt-select" id="fmtFont" onchange="fmtCmd('fontName', this.value)" style="width:120px">
+      <option value="Noto Sans KR">Noto Sans KR</option>
+      <option value="Arial">Arial</option>
+      <option value="Georgia">Georgia</option>
+      <option value="Courier New">Courier New</option>
+      <option value="Verdana">Verdana</option>
+      <option value="Times New Roman">Times New Roman</option>
+    </select>
+  </div>
+  <div class="fmt-group">
+    <span class="fmt-label">크기</span>
+    <select class="fmt-select" id="fmtSize" onchange="fmtFontSize(this.value)" style="width:60px">
+      <option value="10">10</option>
+      <option value="12">12</option>
+      <option value="14" selected>14</option>
+      <option value="16">16</option>
+      <option value="18">18</option>
+      <option value="20">20</option>
+      <option value="24">24</option>
+      <option value="28">28</option>
+      <option value="32">32</option>
+      <option value="36">36</option>
+    </select>
+  </div>
+  <div class="fmt-group">
+    <button class="fmt-btn" id="fmtBold" onclick="fmtCmd('bold')" title="굵게 (Ctrl+B)"><strong>B</strong></button>
+    <button class="fmt-btn" id="fmtItalic" onclick="fmtCmd('italic')" title="기울임 (Ctrl+I)"><em>I</em></button>
+    <button class="fmt-btn" id="fmtUnderline" onclick="fmtCmd('underline')" title="밑줄 (Ctrl+U)"><u>U</u></button>
+    <button class="fmt-btn" id="fmtStrike" onclick="fmtCmd('strikeThrough')" title="취소선"><s>S</s></button>
+  </div>
+  <div class="fmt-group">
+    <span class="fmt-label">색상</span>
+    <input type="color" class="fmt-color-btn" id="fmtColor" value="#222222" onchange="fmtCmd('foreColor', this.value)" title="글자 색상">
+    <span class="fmt-label" style="margin-left:6px">배경</span>
+    <input type="color" class="fmt-color-btn" id="fmtBgColor" value="#ffffff" onchange="fmtCmd('hiliteColor', this.value)" title="배경 색상">
+  </div>
+  <div class="fmt-group">
+    <button class="fmt-btn" id="fmtLeft" onclick="fmtCmd('justifyLeft')" title="왼쪽 정렬">
+      <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="15" y2="12"/><line x1="3" y1="18" x2="18" y2="18"/></svg>
+    </button>
+    <button class="fmt-btn" id="fmtCenter" onclick="fmtCmd('justifyCenter')" title="가운데 정렬">
+      <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+    </button>
+    <button class="fmt-btn" id="fmtRight" onclick="fmtCmd('justifyRight')" title="오른쪽 정렬">
+      <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="9" y1="12" x2="21" y2="12"/><line x1="6" y1="18" x2="21" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="fmt-group" style="border-right:none">
+    <button class="fmt-btn" onclick="fmtCmd('removeFormat')" title="서식 제거" style="font-size:11px;width:auto;padding:0 8px">서식 제거</button>
+  </div>
+</div>
+
+<!-- Main Area -->
+<div class="main">
+  <!-- Canvas -->
+  <div class="canvas-area" id="canvasArea">
+    <div class="canvas-frame edit-mode" id="canvasFrame">
+      <!-- Content will be injected here -->
+    </div>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="panel" id="panel">
+    <div class="panel-header">속성 패널</div>
+    <div class="panel-empty" id="panelEmpty">
+      편집 모드에서 요소를 클릭하면<br>여기에 속성이 표시됩니다.<br><br>
+      <span style="color:var(--accent2)">텍스트</span> → 클릭하여 직접 편집<br>
+      <span style="color:var(--accent2)">서식</span> → 텍스트 선택 후 상단 툴바<br>
+      <span style="color:var(--blue)">위치</span> → 드래그로 이동<br>
+      <span style="color:var(--warning)">정답</span> → 패널에서 수정<br><br>
+      <span style="color:var(--text2);font-size:11px">단축키: Ctrl+B 굵게, Ctrl+I 기울임, Ctrl+U 밑줄</span>
+    </div>
+    <div id="panelContent" style="display:none"></div>
+  </div>
+</div>
+
+<!-- Status Bar -->
+<div class="statusbar">
+  <span><span class="status-dot edit" id="statusDot"></span> <span id="statusText">편집 모드</span></span>
+  <span id="statusInfo">요소를 클릭하세요</span>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// =====================================================
+// Demo Content (simplified AIDT quiz HTML)
+// =====================================================
+const DEMO_HTML = `
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Noto Sans KR',sans-serif; background:#fff; }
+  .viewer { width:100%; background:#fff; }
+  .quiz-header {
+    background:linear-gradient(135deg,#4a6cf7,#6b5ce7);
+    color:#fff; padding:24px 32px;
+    display:flex; align-items:center; gap:16px;
+  }
+  .quiz-header .badge {
+    display:flex; align-items:center; gap:6px;
+    background:rgba(255,255,255,0.2); border-radius:24px;
+    padding:6px 18px; font-weight:700; font-size:17px;
+  }
+  .quiz-header .badge .num { font-size:21px; font-weight:900; color:#ffd866; }
+  .quiz-header .instruction { font-size:17px; font-weight:600; line-height:1.6; }
+  .quiz-body { padding:28px 32px; display:flex; gap:28px; flex-wrap:wrap; }
+  .problem-text { flex:1 1 340px; font-size:16px; line-height:1.9; color:#222; }
+  .condition {
+    background:#f8f9fd; border-left:4px solid #4a6cf7;
+    padding:16px 20px; border-radius:0 10px 10px 0; margin-bottom:20px;
+  }
+  .question-box {
+    background:#fffbeb; border:1px solid #fde68a;
+    border-radius:10px; padding:16px 20px;
+  }
+  .note { margin-top:10px; font-size:14px; color:#888; }
+  .diagram-area { flex:1 1 320px; display:flex; justify-content:center; }
+  .diagram-area svg { width:100%; max-width:360px; }
+  .answer-section {
+    padding:0 32px 24px;
+    display:flex; align-items:center; gap:12px;
+  }
+  .answer-label { font-size:19px; font-weight:700; }
+  .answer-section input {
+    width:120px; padding:10px 14px; font-size:22px;
+    font-family:inherit; font-weight:700;
+    border:2px solid #c8cfe0; border-radius:10px;
+    text-align:center; outline:none;
+  }
+  .btn-bar { padding:0 32px 24px; display:flex; gap:10px; }
+  .btn {
+    padding:10px 26px; font-size:15px; font-family:inherit;
+    font-weight:700; border:none; border-radius:10px; cursor:pointer;
+  }
+  .btn-grade { background:#4a6cf7; color:#fff; }
+  .btn-reset { background:#e2e6f0; color:#444; }
+  .btn-solution { background:#fff; color:#4a6cf7; border:2px solid #4a6cf7; }
+  .solution-panel { max-height:0; overflow:hidden; transition:max-height 0.4s; background:#f8f9fd; }
+  .solution-panel.open { max-height:800px; }
+  .solution-inner { padding:28px 32px; }
+  .sol-title {
+    display:inline-block; font-size:14px; font-weight:900; color:#fff;
+    background:#4a6cf7; border-radius:6px; padding:4px 14px; margin-bottom:14px;
+  }
+  .sol-body { font-size:15px; line-height:2; color:#333; }
+</style>
+
+<div class="viewer" id="amt-viewer-wraper">
+  <div class="quiz-header" data-editable data-type="헤더">
+    <div class="badge">
+      <span data-editable data-type="라벨">문제</span>
+      <span class="num" data-editable data-type="번호">1</span>
+    </div>
+    <div class="instruction" data-editable data-type="지시문">다음 조건을 만족하는 내접 사각형의 넓이를 구하시오.</div>
+  </div>
+
+  <div class="quiz-body">
+    <div class="problem-text" data-draggable data-type="문제문 영역">
+      <div class="condition" data-editable data-type="조건문">
+        DA = 2AB, ∠DAB = 2π/3 이고<br>
+        반지름의 길이가 1인 원에 내접하는 사각형 ABCD가 있다.<br><br>
+        두 대각선 AC, BD의 교점을 E라 할 때,<br>
+        점 E는 선분 BD를 <strong>3 : 4</strong>로 내분한다.
+      </div>
+      <div class="question-box" data-editable data-type="질문">
+        사각형 ABCD의 넓이가 (q/p)√3 일 때,<br>
+        <strong>p + q</strong>의 값을 구하시오.<br>
+        <div class="note">(단, p와 q는 서로소인 자연수이다.)</div>
+      </div>
+    </div>
+
+    <div class="diagram-area" data-draggable data-type="도형 영역">
+      <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="200" cy="200" r="170" fill="none" stroke="#94a3b8" stroke-width="2"/>
+        <polygon points="95,155 70,300 330,300 245,50" fill="rgba(74,108,247,0.06)" stroke="#4a6cf7" stroke-width="2" stroke-linejoin="round"/>
+        <line x1="95" y1="155" x2="330" y2="300" stroke="#e879a0" stroke-width="1.5" stroke-dasharray="6,4"/>
+        <line x1="70" y1="300" x2="245" y2="50" stroke="#e879a0" stroke-width="1.5" stroke-dasharray="6,4"/>
+        <circle cx="145" cy="193" r="4" fill="#e879a0"/>
+        <circle cx="95" cy="155" r="4.5" fill="#4a6cf7"/>
+        <circle cx="70" cy="300" r="4.5" fill="#4a6cf7"/>
+        <circle cx="330" cy="300" r="4.5" fill="#4a6cf7"/>
+        <circle cx="245" cy="50" r="4.5" fill="#4a6cf7"/>
+        <text x="78" y="145" font-size="18" font-weight="700" fill="#333" text-anchor="middle" data-editable data-type="라벨A">A</text>
+        <text x="50" y="318" font-size="18" font-weight="700" fill="#333" text-anchor="middle" data-editable data-type="라벨B">B</text>
+        <text x="350" y="318" font-size="18" font-weight="700" fill="#333" text-anchor="middle" data-editable data-type="라벨C">C</text>
+        <text x="255" y="40" font-size="18" font-weight="700" fill="#333" text-anchor="middle" data-editable data-type="라벨D">D</text>
+        <text x="130" y="188" font-size="15" font-weight="700" fill="#e879a0" text-anchor="end" data-editable data-type="라벨E">E</text>
+        <text x="105" y="130" font-size="12" fill="#f59e0b" font-weight="600" data-editable data-type="각도">120°</text>
+        <text x="155" y="90" font-size="11" fill="#64748b" font-weight="600" data-editable data-type="변관계">DA = 2AB</text>
+        <line x1="200" y1="200" x2="370" y2="200" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="290" y="193" font-size="11" fill="#94a3b8" font-weight="600" data-editable data-type="반지름">r = 1</text>
+      </svg>
+    </div>
+  </div>
+
+  <div class="answer-section">
+    <span class="answer-label" data-editable data-type="답 라벨">p + q =</span>
+    <input type="text" id="ans1" data-answer="11" data-type="정답 입력란" placeholder="?" autocomplete="off">
+  </div>
+
+  <div class="btn-bar">
+    <button class="btn btn-solution" data-editable data-type="버튼">풀이 보기</button>
+    <button class="btn btn-reset" data-editable data-type="버튼">다시 하기</button>
+    <button class="btn btn-grade" data-editable data-type="버튼">채점하기</button>
+  </div>
+
+  <div class="solution-panel open">
+    <div class="solution-inner">
+      <div class="sol-title">정답</div>
+      <div class="sol-body" data-editable data-type="정답 표시" style="margin-bottom:20px;">
+        p + q = <strong>11</strong> (넓이 = 9/2 √3, p=2, q=9)
+      </div>
+      <div class="sol-title">풀이</div>
+      <div class="sol-body" data-editable data-type="풀이">
+        <strong>1단계</strong>: 사인법칙으로 BD = √3<br>
+        <strong>2단계</strong>: 코사인법칙으로 AB² = 3/7<br>
+        <strong>3단계</strong>: 넓이 계산으로 사각형 ABCD = (9/2)√3<br>
+        따라서 p=2, q=9 → p+q = 11
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+// =====================================================
+// Editor Core
+// =====================================================
+let currentMode = 'edit';
+let selectedEl = null;
+let hoveredEl = null;
+let isDragging = false;
+let dragOffset = { x: 0, y: 0 };
+let changeLog = [];
+
+function init() {
+  const frame = document.getElementById('canvasFrame');
+  frame.innerHTML = DEMO_HTML;
+  setupEditableElements();
+}
+
+function setupEditableElements() {
+  const frame = document.getElementById('canvasFrame');
+  const editables = frame.querySelectorAll('[data-editable]');
+  const draggables = frame.querySelectorAll('[data-draggable]');
+  const inputs = frame.querySelectorAll('input[data-answer]');
+
+  editables.forEach(el => {
+    el.addEventListener('click', (e) => {
+      if (currentMode !== 'edit') return;
+      e.stopPropagation();
+      selectElement(el);
+    });
+    el.addEventListener('mouseenter', () => {
+      if (currentMode !== 'edit' || isDragging) return;
+      hoverElement(el);
+    });
+    el.addEventListener('mouseleave', () => {
+      unhoverElement(el);
+    });
+  });
+
+  draggables.forEach(el => {
+    el.style.position = 'relative';
+    el.addEventListener('click', (e) => {
+      if (currentMode !== 'edit') return;
+      e.stopPropagation();
+      selectElement(el);
+    });
+    el.addEventListener('mouseenter', () => {
+      if (currentMode !== 'edit' || isDragging) return;
+      hoverElement(el);
+    });
+    el.addEventListener('mouseleave', () => {
+      unhoverElement(el);
+    });
+    el.addEventListener('mousedown', (e) => {
+      if (currentMode !== 'edit') return;
+      isDragging = true;
+      const rect = el.getBoundingClientRect();
+      dragOffset.x = e.clientX - rect.left;
+      dragOffset.y = e.clientY - rect.top;
+      el.style.zIndex = '100';
+      el.style.opacity = '0.85';
+
+      const onMove = (ev) => {
+        const parentRect = el.parentElement.getBoundingClientRect();
+        let newX = ev.clientX - parentRect.left - dragOffset.x;
+        let newY = ev.clientY - parentRect.top - dragOffset.y;
+        el.style.left = newX + 'px';
+        el.style.top = newY + 'px';
+        updatePanel(el);
+      };
+      const onUp = () => {
+        isDragging = false;
+        el.style.zIndex = '';
+        el.style.opacity = '';
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        logChange('위치 이동', el.dataset.type, `left:${el.style.left}, top:${el.style.top}`);
+      };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
+  });
+
+  inputs.forEach(el => {
+    el.addEventListener('click', (e) => {
+      if (currentMode !== 'edit') return;
+      e.stopPropagation();
+      selectElement(el);
+    });
+  });
+
+  frame.addEventListener('click', (e) => {
+    if (e.target === frame || e.target.closest('.canvas-frame') === frame && !e.target.closest('[data-editable],[data-draggable],input[data-answer]')) {
+      deselectAll();
+    }
+  });
+}
+
+function hoverElement(el) {
+  if (el === selectedEl) return;
+  hoveredEl = el;
+  el.style.outline = '2px solid rgba(116,185,255,0.6)';
+  el.style.outlineOffset = '2px';
+  document.getElementById('statusInfo').textContent = `${el.dataset.type || el.tagName} — 클릭하여 선택`;
+}
+
+function unhoverElement(el) {
+  if (el === selectedEl) return;
+  hoveredEl = null;
+  el.style.outline = '';
+  el.style.outlineOffset = '';
+  document.getElementById('statusInfo').textContent = '요소를 클릭하세요';
+}
+
+function selectElement(el) {
+  deselectAll();
+  selectedEl = el;
+  el.style.outline = '2px solid #6c5ce7';
+  el.style.outlineOffset = '3px';
+  el.style.boxShadow = '0 0 0 4px rgba(108,92,231,0.2)';
+
+  if (el.dataset.editable !== undefined && el.tagName !== 'INPUT') {
+    el.contentEditable = true;
+    el.focus();
+    el.addEventListener('blur', onEditBlur);
+    el.addEventListener('input', onEditInput);
+    showFormatBar(true);
+  } else {
+    showFormatBar(false);
+  }
+
+  updatePanel(el);
+  document.getElementById('statusInfo').textContent = `선택: ${el.dataset.type || el.tagName}`;
+}
+
+function deselectAll() {
+  if (selectedEl) {
+    selectedEl.contentEditable = false;
+    selectedEl.style.outline = '';
+    selectedEl.style.outlineOffset = '';
+    selectedEl.style.boxShadow = '';
+    selectedEl.removeEventListener('blur', onEditBlur);
+    selectedEl.removeEventListener('input', onEditInput);
+    selectedEl = null;
+  }
+  document.getElementById('panelEmpty').style.display = '';
+  document.getElementById('panelContent').style.display = 'none';
+  document.getElementById('statusInfo').textContent = '요소를 클릭하세요';
+  showFormatBar(false);
+}
+
+function onEditBlur() { /* keep selection visual */ }
+function onEditInput() {
+  logChange('텍스트 편집', selectedEl.dataset.type, selectedEl.textContent.substring(0, 40));
+}
+
+// =====================================================
+// Panel
+// =====================================================
+function updatePanel(el) {
+  const empty = document.getElementById('panelEmpty');
+  const content = document.getElementById('panelContent');
+  empty.style.display = 'none';
+  content.style.display = '';
+
+  const isInput = el.tagName === 'INPUT';
+  const isDraggable = el.dataset.draggable !== undefined;
+  const type = el.dataset.type || el.tagName;
+
+  let html = '';
+
+  // Type info
+  html += `<div class="panel-section">
+    <div class="panel-label">요소 정보</div>
+    <div style="font-size:13px;font-weight:600;color:var(--accent2);margin-bottom:4px">${type}</div>
+    <div style="font-size:11px;color:var(--text2)">${el.tagName.toLowerCase()}${el.className ? '.' + el.className.split(' ')[0] : ''}</div>
+  </div>`;
+
+  // Answer field
+  if (isInput && el.dataset.answer !== undefined) {
+    html += `<div class="panel-section">
+      <div class="panel-label">정답 설정</div>
+      <div class="panel-row">
+        <label>정답</label>
+        <input class="panel-input" id="propAnswer" value="${el.dataset.answer}" onchange="updateAnswer(this.value)">
+      </div>
+      <div style="font-size:11px;color:var(--warning);margin-top:4px">⚠ 정답 변경 시 인풋 JSON과 동기화 필요</div>
+    </div>`;
+  }
+
+  // Text content
+  if (!isInput && el.dataset.editable !== undefined) {
+    const text = el.innerText.substring(0, 200);
+    html += `<div class="panel-section">
+      <div class="panel-label">텍스트 내용</div>
+      <textarea class="panel-textarea" id="propText" oninput="updateText(this.value)">${text}</textarea>
+    </div>`;
+  }
+
+  // Position (for draggable)
+  if (isDraggable) {
+    const computedLeft = parseInt(el.style.left) || 0;
+    const computedTop = parseInt(el.style.top) || 0;
+    html += `<div class="panel-section">
+      <div class="panel-label">위치 조정</div>
+      <div class="panel-row">
+        <label>X</label>
+        <input class="panel-input" type="number" id="propX" value="${computedLeft}" onchange="updatePosition('left', this.value)">
+      </div>
+      <div class="panel-row">
+        <label>Y</label>
+        <input class="panel-input" type="number" id="propY" value="${computedTop}" onchange="updatePosition('top', this.value)">
+      </div>
+    </div>`;
+  }
+
+  // Style shortcuts
+  html += `<div class="panel-section">
+    <div class="panel-label">스타일</div>
+    <div class="panel-row">
+      <label>크기</label>
+      <input class="panel-input" type="text" id="propFontSize" value="${getComputedStyle(el).fontSize}" onchange="updateStyle('fontSize', this.value)">
+    </div>
+    <div class="panel-row">
+      <label>색상</label>
+      <input class="panel-input" type="text" id="propColor" value="${getComputedStyle(el).color}" onchange="updateStyle('color', this.value)">
+    </div>
+  </div>`;
+
+  // Change log
+  if (changeLog.length > 0) {
+    html += `<div class="panel-section">
+      <div class="panel-label">변경 이력 (최근 5건)</div>`;
+    changeLog.slice(-5).reverse().forEach(log => {
+      html += `<div style="font-size:11px;color:var(--text2);margin-bottom:4px;padding:4px 0;border-bottom:1px solid var(--border)">
+        <span style="color:var(--accent2)">${log.action}</span> — ${log.target}<br>
+        <span style="color:var(--text2);font-size:10px">${log.detail}</span>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+
+  content.innerHTML = html;
+}
+
+function updateAnswer(val) {
+  if (selectedEl) {
+    selectedEl.dataset.answer = val;
+    logChange('정답 변경', selectedEl.dataset.type, val);
+    showToast(`정답이 "${val}"로 변경되었습니다`);
+  }
+}
+
+function updateText(val) {
+  if (selectedEl) {
+    selectedEl.innerText = val;
+    logChange('텍스트 변경', selectedEl.dataset.type, val.substring(0, 40));
+  }
+}
+
+function updatePosition(prop, val) {
+  if (selectedEl) {
+    selectedEl.style[prop] = val + 'px';
+    logChange('위치 변경', selectedEl.dataset.type, `${prop}: ${val}px`);
+  }
+}
+
+function updateStyle(prop, val) {
+  if (selectedEl) {
+    selectedEl.style[prop] = val;
+    logChange('스타일 변경', selectedEl.dataset.type, `${prop}: ${val}`);
+  }
+}
+
+// =====================================================
+// Format Toolbar
+// =====================================================
+function fmtCmd(command, value = null) {
+  document.execCommand(command, false, value);
+  updateFormatState();
+  if (selectedEl) {
+    logChange('서식 변경', selectedEl.dataset.type || selectedEl.tagName, command + (value ? `: ${value}` : ''));
+  }
+}
+
+function fmtFontSize(px) {
+  // execCommand fontSize uses 1-7 scale, so we use CSS instead
+  const sel = window.getSelection();
+  if (!sel.rangeCount || sel.isCollapsed) return;
+  // Wrap selection in span with font-size
+  const range = sel.getRangeAt(0);
+  const span = document.createElement('span');
+  span.style.fontSize = px + 'px';
+  try {
+    range.surroundContents(span);
+  } catch(e) {
+    // If selection crosses elements, use execCommand fallback
+    // Map px to 1-7 scale approximately
+    const sizeMap = {10:1, 12:2, 14:3, 16:4, 18:5, 20:5, 24:6, 28:6, 32:7, 36:7};
+    document.execCommand('fontSize', false, sizeMap[px] || 3);
+  }
+  updateFormatState();
+  if (selectedEl) logChange('글자 크기', selectedEl.dataset.type, px + 'px');
+}
+
+function updateFormatState() {
+  // Update toolbar button active states
+  const cmds = { fmtBold:'bold', fmtItalic:'italic', fmtUnderline:'underline', fmtStrike:'strikeThrough' };
+  for (const [id, cmd] of Object.entries(cmds)) {
+    const btn = document.getElementById(id);
+    if (btn) btn.classList.toggle('active', document.queryCommandState(cmd));
+  }
+  // Update alignment
+  ['fmtLeft','fmtCenter','fmtRight'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (btn) btn.classList.remove('active');
+  });
+  if (document.queryCommandState('justifyLeft')) document.getElementById('fmtLeft')?.classList.add('active');
+  if (document.queryCommandState('justifyCenter')) document.getElementById('fmtCenter')?.classList.add('active');
+  if (document.queryCommandState('justifyRight')) document.getElementById('fmtRight')?.classList.add('active');
+
+  // Update color pickers
+  const fc = document.queryCommandValue('foreColor');
+  if (fc) {
+    const hex = rgbToHex(fc);
+    if (hex) document.getElementById('fmtColor').value = hex;
+  }
+}
+
+function rgbToHex(rgb) {
+  if (rgb.startsWith('#')) return rgb;
+  const m = rgb.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+  if (!m) return null;
+  return '#' + [m[1],m[2],m[3]].map(x => parseInt(x).toString(16).padStart(2,'0')).join('');
+}
+
+function showFormatBar(show) {
+  document.getElementById('formatBar').classList.toggle('visible', show);
+}
+
+// Listen for selection changes to update format state
+document.addEventListener('selectionchange', () => {
+  if (currentMode !== 'edit') return;
+  const sel = window.getSelection();
+  if (sel && !sel.isCollapsed && selectedEl && selectedEl.contentEditable === 'true') {
+    updateFormatState();
+  }
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (currentMode !== 'edit' || !selectedEl || selectedEl.contentEditable !== 'true') return;
+  if (e.ctrlKey || e.metaKey) {
+    switch(e.key.toLowerCase()) {
+      case 'b': e.preventDefault(); fmtCmd('bold'); break;
+      case 'i': e.preventDefault(); fmtCmd('italic'); break;
+      case 'u': e.preventDefault(); fmtCmd('underline'); break;
+    }
+  }
+});
+
+// =====================================================
+// Mode Toggle
+// =====================================================
+function setMode(mode) {
+  currentMode = mode;
+  const frame = document.getElementById('canvasFrame');
+  const btnEdit = document.getElementById('btnEdit');
+  const btnPreview = document.getElementById('btnPreview');
+  const dot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+
+  if (mode === 'edit') {
+    frame.classList.add('edit-mode');
+    btnEdit.classList.add('active');
+    btnPreview.classList.remove('active');
+    dot.className = 'status-dot edit';
+    statusText.textContent = '편집 모드';
+  } else {
+    frame.classList.remove('edit-mode');
+    btnEdit.classList.remove('active');
+    btnPreview.classList.add('active');
+    dot.className = 'status-dot preview';
+    statusText.textContent = '미리보기 모드';
+    deselectAll();
+    showFormatBar(false);
+  }
+}
+
+// =====================================================
+// Export
+// =====================================================
+function exportHTML() {
+  const frame = document.getElementById('canvasFrame');
+  const clone = frame.cloneNode(true);
+
+  // Clean up editor artifacts
+  clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+  clone.querySelectorAll('[style]').forEach(el => {
+    if (el.style.outline) el.style.outline = '';
+    if (el.style.outlineOffset) el.style.outlineOffset = '';
+    if (el.style.boxShadow) el.style.boxShadow = '';
+  });
+  clone.classList.remove('edit-mode');
+
+  const html = `<!DOCTYPE html>\n<html lang="ko">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>AIDT Content</title>\n</head>\n<body>\n${clone.innerHTML}\n</body>\n</html>`;
+
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'aidt-content-edited.html';
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('HTML 파일이 내보내기되었습니다');
+}
+
+// =====================================================
+// Utilities
+// =====================================================
+function logChange(action, target, detail) {
+  changeLog.push({ action, target, detail, time: new Date().toLocaleTimeString() });
+  if (selectedEl) updatePanel(selectedEl);
+}
+
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+// Init
+document.addEventListener('DOMContentLoaded', init);
+</script>
+
+</body>
+</html>
